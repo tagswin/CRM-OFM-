@@ -1,0 +1,96 @@
+CREATE TABLE "Campaign" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "recruitmentAccountId" TEXT NOT NULL DEFAULT 'default',
+    "sourceHandles" JSONB NOT NULL,
+    "scrapedHandles" JSONB NOT NULL,
+    "followingQueue" JSONB NOT NULL,
+    "enrichBatch" JSONB NOT NULL,
+    "targetLeads" INTEGER NOT NULL DEFAULT 50,
+    "expansionRound" INTEGER NOT NULL DEFAULT 0,
+    "maxFollowingPerHandle" INTEGER NOT NULL DEFAULT 300,
+    "minFollowers" INTEGER NOT NULL DEFAULT 1000,
+    "maxFollowers" INTEGER NOT NULL DEFAULT 50000,
+    "leadsFound" INTEGER NOT NULL DEFAULT 0,
+    "leadsKept" INTEGER NOT NULL DEFAULT 0,
+    "leadsRejected" INTEGER NOT NULL DEFAULT 0,
+    "autoExpand" BOOLEAN NOT NULL DEFAULT false,
+    "activeOnly" BOOLEAN NOT NULL DEFAULT false,
+    "adultOnly" BOOLEAN NOT NULL DEFAULT false,
+    "stage" TEXT NOT NULL DEFAULT 'draft',
+    "stageStartedAt" TIMESTAMP(3),
+    "lastChecked" TIMESTAMP(3),
+    "apifyRunId" TEXT,
+    "apifyDatasetId" TEXT,
+    "errorMessage" TEXT,
+    "appUrl" TEXT NOT NULL DEFAULT '',
+    "processingStartedAt" TIMESTAMP(3),
+    "processingToken" TEXT,
+    "teamId" TEXT NOT NULL,
+    "createdById" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "Campaign_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "Lead" (
+    "id" TEXT NOT NULL,
+    "campaignId" TEXT NOT NULL,
+    "sourceHandle" TEXT NOT NULL DEFAULT '',
+    "username" TEXT NOT NULL,
+    "fullName" TEXT NOT NULL DEFAULT '',
+    "biography" TEXT NOT NULL DEFAULT '',
+    "profilePicUrl" TEXT NOT NULL DEFAULT '',
+    "externalUrl" TEXT NOT NULL DEFAULT '',
+    "lastPostAt" TIMESTAMP(3),
+    "businessCategory" TEXT NOT NULL DEFAULT '',
+    "adultPlatform" TEXT NOT NULL DEFAULT '',
+    "adultUrl" TEXT NOT NULL DEFAULT '',
+    "adultVia" TEXT NOT NULL DEFAULT '',
+    "managerId" TEXT,
+    "teamId" TEXT NOT NULL,
+    "rejectReason" TEXT NOT NULL DEFAULT '',
+    "highlightTitles" JSONB NOT NULL,
+    "followersCount" INTEGER NOT NULL DEFAULT 0,
+    "followsCount" INTEGER NOT NULL DEFAULT 0,
+    "postsCount" INTEGER NOT NULL DEFAULT 0,
+    "score" INTEGER NOT NULL DEFAULT 0,
+    "isPrivate" BOOLEAN NOT NULL DEFAULT false,
+    "isVerified" BOOLEAN NOT NULL DEFAULT false,
+    "isBusiness" BOOLEAN NOT NULL DEFAULT false,
+    "enriched" BOOLEAN NOT NULL DEFAULT false,
+    "postsFetched" BOOLEAN NOT NULL DEFAULT false,
+    "adultChecked" BOOLEAN NOT NULL DEFAULT false,
+    "adultBlocked" BOOLEAN NOT NULL DEFAULT false,
+    "managed" BOOLEAN NOT NULL DEFAULT false,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "crmLeadId" TEXT,
+    "createdById" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "Lead_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "LeadPost" (
+    "id" TEXT NOT NULL,
+    "campaignId" TEXT NOT NULL,
+    "leadId" TEXT NOT NULL,
+    "username" TEXT NOT NULL,
+    "postType" TEXT NOT NULL DEFAULT '',
+    "url" TEXT NOT NULL DEFAULT '',
+    "caption" TEXT NOT NULL DEFAULT '',
+    "thumbnailUrl" TEXT NOT NULL DEFAULT '',
+    "postedAt" TIMESTAMP(3),
+    "teamId" TEXT NOT NULL,
+    "isCarousel" BOOLEAN NOT NULL DEFAULT false,
+    "likesCount" INTEGER NOT NULL DEFAULT 0,
+    "commentsCount" INTEGER NOT NULL DEFAULT 0,
+    "createdById" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "LeadPost_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX "Campaign_createdById_createdAt_idx" ON "Campaign"("createdById", "createdAt");
+CREATE INDEX "Campaign_stage_idx" ON "Campaign"("stage");
+CREATE INDEX "Lead_campaignId_status_idx" ON "Lead"("campaignId", "status");
+CREATE INDEX "Lead_teamId_idx" ON "Lead"("teamId");
+CREATE INDEX "LeadPost_leadId_idx" ON "LeadPost"("leadId");
+CREATE INDEX "LeadPost_teamId_idx" ON "LeadPost"("teamId");
