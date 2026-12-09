@@ -435,6 +435,7 @@ const en: Record<string, string> = {
   "Amélioration possible :": "Possible improvement:",
   "L'analyse a échoué. Veuillez réessayer.": "The analysis failed. Please try again.",
   "Ajoutez une image valide ou une question de 4 000 caractères maximum.": "Add a valid image or a question of 4,000 characters maximum.",
+  "Plus tard": "Later",
 };
 
 const ERROR_ALIAS: Record<string, string> = {

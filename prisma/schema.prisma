@@ -20,6 +20,7 @@ model User {
   teamRole      String    @default("membre")
   perms         Json      @default("[]")
   isAppAdmin    Boolean   @default(false)
+  popupState    Json      @default("{}")
   emailVerified DateTime?
   googleId      String?   @unique
   createdAt     DateTime  @default(now())

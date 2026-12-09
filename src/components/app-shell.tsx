@@ -23,6 +23,7 @@ import { planLabel } from "@/lib/i18n";
 import { Logo } from "./ui";
 import { toggleTheme, useI18n, useTheme } from "./providers";
 import { FeedbackWidget } from "./feedback-widget";
+import { Popups } from "./popups";
 import { TeamProvider } from "./team-context";
 
 const LINKS = [
@@ -168,6 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <Popups user={user} lang={lang} />
       <div className="flex min-h-screen">
         {isFd ? (
           <>
