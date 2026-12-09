@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { canTeamRow } from "@/lib/access";
+import { prisma } from "@/lib/db";
+import { signedFileUrl } from "@/lib/files";
 import { requestOrigin } from "@/lib/http";
 import { userFromRequest } from "@/lib/session";
 import { acceptTeamInvite, createTeamInvite, listTeamMembers, updateTeamMember } from "@/lib/team";
@@ -26,6 +29,16 @@ export async function POST(req: Request, ctx: Ctx) {
     if (name === "updateTeamMember") {
       const result = await updateTeamMember(user, body);
       return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "categoryAttachmentUrl") {
+      const id = String(body.activity_id || "");
+      if (!id) return NextResponse.json({ error: "activity_id requis" }, { status: 400 });
+      const activity = await prisma.categoryActivity.findUnique({ where: { id } });
+      if (!activity || !canTeamRow(user, activity) || activity.type !== "file" || !activity.fileUri) {
+        return NextResponse.json({ error: "Fichier introuvable" }, { status: 404 });
+      }
+      const url = await signedFileUrl(requestOrigin(req), activity.fileUri, 300);
+      return NextResponse.json({ url });
     }
     return NextResponse.json({ error: "Élément introuvable" }, { status: 404 });
   } catch (error) {

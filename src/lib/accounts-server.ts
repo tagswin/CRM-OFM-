@@ -10,7 +10,7 @@ import {
   defaultNameColumn,
 } from "./account-shared";
 import { prisma } from "./db";
-import { teamIdOf } from "./user-public";
+import { displayName, teamIdOf } from "./user-public";
 
 type Row = { id: string; teamId: string; createdById: string };
 
@@ -148,6 +148,7 @@ export async function createEntity(user: User, entity: string, body: Record<stri
         },
       }).catch(() => undefined);
     }
+    await logEvent(user, row, "category_added", `Catégorie « ${name} » ajoutée`, name);
     return { status: 200, body: serializeGroup(row) };
   }
   if (entity === "social-accounts") {
@@ -167,6 +168,7 @@ export async function createEntity(user: User, entity: string, body: Record<stri
         createdById: user.id,
       },
     });
+    await logEvent(user, { id: group.id, boardId: group.boardId, parentId: group.parentId }, "account_added", `Compte ${handle} ajouté`, handle);
     return { status: 200, body: serializeAccount(row) };
   }
   if (entity === "column-options") {
@@ -219,6 +221,20 @@ export async function updateEntity(user: User, entity: string, id: string, body:
     if (body.category_fields) data.categoryFields = asRecord(body.category_fields) as Prisma.InputJsonValue;
     if (body.name_column) data.nameColumn = asNameColumn(body.name_column) as unknown as Prisma.InputJsonValue;
     const updated = await prisma.accountGroup.update({ where: { id }, data });
+    if (typeof body.name === "string" && body.name.trim() !== row.name) {
+      await logEvent(user, row, "category_updated", `Catégorie « ${body.name.trim()} » modifiée`, body.name.trim());
+    } else if (typeof body.sort_order === "number" && body.sort_order !== row.sortOrder) {
+      await logEvent(user, row, "category_moved", `Catégorie « ${row.name} » déplacée`, row.name);
+    } else if (body.columns) {
+      const before = asColumns(row.columns);
+      const after = asColumns(body.columns);
+      for (const column of after) {
+        const prev = before.find((item) => item.id === column.id);
+        if (prev && prev.name !== column.name) {
+          await logEvent(user, row, "column_renamed", `Colonne « ${prev.name} » renommée en « ${column.name} »`, `${prev.name}→${column.name}`);
+        }
+      }
+    }
     return { status: 200, body: serializeGroup(updated) };
   }
   if (entity === "column-options") {
@@ -260,6 +276,7 @@ async function updateAccount(user: User, id: string, body: Record<string, unknow
     if (body.group_id) data.groupId = String(body.group_id);
   }
   const updated = await prisma.socialAccount.update({ where: { id }, data });
+  if (group) await logEvent(user, group, "account_updated", `Compte ${updated.handle} modifié`, updated.handle);
   return { status: 200, body: serializeAccount(updated) };
 }
 
@@ -269,6 +286,8 @@ export async function deleteEntity(user: User, entity: string, id: string) {
     const row = await prisma.socialAccount.findFirst({ where: { id, teamId } });
     if (!row) return { status: 404, body: { error: "Élément introuvable" } };
     await prisma.socialAccount.delete({ where: { id } });
+    const group = await prisma.accountGroup.findFirst({ where: { id: row.groupId } });
+    if (group) await logEvent(user, group, "account_deleted", `Compte ${row.handle} supprimé`, row.handle);
     return { status: 200, body: { ok: true } };
   }
   if (!editor(user)) return { status: 403, body: { error: "Vous n'avez pas accès à cette action" } };
@@ -300,6 +319,7 @@ export async function deleteEntity(user: User, entity: string, id: string) {
     const ids = collectDescendants(all.map((group) => ({ id: group.id, parentId: group.parentId })), id);
     await prisma.socialAccount.deleteMany({ where: { groupId: { in: ids } } });
     await prisma.accountGroup.deleteMany({ where: { id: { in: ids } } });
+    await logEvent(user, row, "category_deleted", `Catégorie « ${row.name} » et son contenu supprimés`, row.name);
     return { status: 200, body: { ok: true } };
   }
   return { status: 404, body: { error: "Élément introuvable" } };
@@ -371,6 +391,36 @@ function serializeAccount(row: { id: string; groupId: string; handle: string; ma
     created_at: row.createdAt.toISOString(),
   };
 }
+export async function logEvent(
+  user: User,
+  group: { id: string; boardId: string; parentId: string | null },
+  eventType: string,
+  message: string,
+  targetName = "",
+) {
+  const all = await prisma.accountGroup.findMany({ where: { boardId: group.boardId }, select: { id: true, parentId: true } });
+  const ids = [group.id];
+  let current = group.parentId;
+  while (current) {
+    ids.push(current);
+    current = all.find((row) => row.id === current)?.parentId || null;
+  }
+  await prisma.categoryActivity.create({
+    data: {
+      groupId: group.id,
+      boardId: group.boardId,
+      ancestorIds: ids,
+      type: "event",
+      eventType,
+      message,
+      actorName: displayName(user),
+      targetName,
+      teamId: teamIdOf(user),
+      createdById: user.id,
+    },
+  });
+}
+
 function serializeOptions(row: { id: string; columnName: string; options: unknown; teamId: string }) {
   return { id: row.id, column_name: row.columnName, options: asOptions(row.options), team_id: row.teamId };
 }

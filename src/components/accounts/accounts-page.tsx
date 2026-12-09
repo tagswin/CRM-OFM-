@@ -27,6 +27,7 @@ import { ManagerSelect } from "@/components/manager-select";
 import { useI18n } from "@/components/providers";
 import { useTeam } from "@/components/team-context";
 import { Dialog } from "@/components/ui";
+import { ActivityButton, ActivityPanel, BoardToolbar, SelectionBar, accountVisible, isFiltering, loadHide, saveHide, type HideState } from "@/components/accounts/board-ui";
 
 type Workspace = { id: string; name: string; created_at: string };
 type Board = { id: string; name: string; workspace_id: string; created_at: string };
@@ -65,6 +66,11 @@ export function AccountsPage() {
   const [barOpen, setBarOpen] = useState(true);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<Record<string, unknown> | null>(null);
+  const [search, setSearch] = useState("");
+  const [managerFilter, setManagerFilter] = useState<string[]>([]);
+  const [hide, setHide] = useState<HideState>({ groups: [], categories: [], tags: [], managers: [] });
+  const [selected, setSelected] = useState<string[]>([]);
+  const [activityGroup, setActivityGroup] = useState<Group | null>(null);
   const show = useCallback((key: string, err: unknown, fallback: string) => {
     setError(`${key}:${err instanceof Error && err.message ? t(err.message) : t(fallback)}`);
   }, [t]);
@@ -104,6 +110,7 @@ export function AccountsPage() {
         } catch {
           setCollapsed({});
         }
+        setHide(loadHide());
       })
       .catch((err) => show("load", err, "Erreur réseau"));
   }, [refresh, show]);
@@ -111,6 +118,9 @@ export function AccountsPage() {
   useEffect(() => {
     if (wsId) localStorage.setItem("roster_accounts_ws", wsId);
     localStorage.setItem("roster_accounts_board", boardId || "");
+    setSearch("");
+    setManagerFilter([]);
+    setSelected([]);
   }, [wsId, boardId]);
 
   function label(name: string) {
@@ -121,6 +131,28 @@ export function AccountsPage() {
   }
   function catText(n: number) {
     return n === 1 ? t("1 catégorie") : t("{n} catégories", { n });
+  }
+
+  const filtering = isFiltering(search, managerFilter, hide);
+  const visibleAccountIds = accounts
+    .filter((account) => accountVisible(account, groups.find((group) => group.id === account.group_id), search, managerFilter, hide))
+    .map((account) => account.id);
+  function groupKept(group: Group): boolean {
+    if (hide.groups.includes(group.id)) return false;
+    let parent = group.parent_id;
+    while (parent) {
+      if (hide.groups.includes(parent)) return false;
+      parent = groups.find((item) => item.id === parent)?.parent_id || null;
+    }
+    if (hide.categories.includes(group.id)) return false;
+    if (!filtering) return true;
+    const query = search.trim().toLowerCase();
+    const tree = [group, ...descendants(group.id)];
+    return tree.some((item) => {
+      if (hide.categories.includes(item.id)) return false;
+      if (query && item.name.toLowerCase().includes(query)) return true;
+      return accounts.some((account) => account.group_id === item.id && visibleAccountIds.includes(account.id));
+    });
   }
 
   const workspace = workspaces.find((item) => item.id === wsId) || null;
@@ -238,6 +270,21 @@ export function AccountsPage() {
           />
         ) : (
           <div>
+            <BoardToolbar
+              t={t}
+              members={members}
+              groups={groups.filter((group) => group.board_id === board.id)}
+              search={search}
+              setSearch={setSearch}
+              managerFilter={managerFilter}
+              setManagerFilter={setManagerFilter}
+              hide={hide}
+              setHide={(next) => {
+                setHide(next);
+                saveHide(next);
+              }}
+              statusTags={options.flatMap((row) => row.options.map((option) => ({ key: `${row.column_name}:${option.id}`, label: label(option.label) })))}
+            />
             <p className="text-sm text-muted-foreground">{label(workspace.name)}</p>
             <h1 className="text-2xl font-semibold">{label(board.name)}</h1>
             {groups.filter((group) => group.board_id === board.id && !group.parent_id).length === 0 ? (
@@ -245,7 +292,7 @@ export function AccountsPage() {
             ) : null}
             <div className="mt-4 space-y-4">
               {groups
-                .filter((group) => group.board_id === board.id && !group.parent_id)
+                .filter((group) => group.board_id === board.id && !group.parent_id && groupKept(group))
                 .sort((a, b) => a.sort_order - b.sort_order)
                 .map((group) => (
                   <GroupBlock
@@ -287,6 +334,13 @@ export function AccountsPage() {
                     setGroups={setGroups}
                     setAccounts={setAccounts}
                     error={errText}
+                    filtering={filtering}
+                    visibleIds={filtering ? visibleAccountIds : null}
+                    selected={selected}
+                    onToggleAccount={(id) => setSelected((ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))}
+                    onToggleGroup={(ids, on) => setSelected((current) => on ? Array.from(new Set([...current, ...ids])) : current.filter((item) => !ids.includes(item)))}
+                    onOpenActivity={setActivityGroup}
+                    shownGroups={groups.filter((group) => group.board_id === board.id && groupKept(group))}
                   />
                 ))}
             </div>
@@ -400,6 +454,23 @@ export function AccountsPage() {
         error={error.startsWith("dlg") ? errText : ""}
         accountsIn={accountsIn}
       />
+      <SelectionBar
+        count={selected.length}
+        t={t}
+        members={members}
+        onClear={() => setSelected([])}
+        onManager={async (id) => {
+          await api("/api/accounts/bulk", { body: { action: "manager", ids: selected, manager_id: id === "none" ? null : id } });
+          setAccounts((rows) => rows.map((row) => (selected.includes(row.id) ? { ...row, manager_id: id === "none" ? null : id } : row)));
+          setSelected([]);
+        }}
+        onDelete={async () => {
+          await api("/api/accounts/bulk", { body: { action: "delete", ids: selected } });
+          setAccounts((rows) => rows.filter((row) => !selected.includes(row.id)));
+          setSelected([]);
+        }}
+      />
+      <ActivityPanel group={activityGroup} onClose={() => setActivityGroup(null)} editable={editable} user={user} lang={lang} t={t} />
     </div>
   );
 }
@@ -509,8 +580,16 @@ function GroupBlock(props: {
   setGroups: React.Dispatch<React.SetStateAction<Group[]>>;
   setAccounts: React.Dispatch<React.SetStateAction<Account[]>>;
   error: string;
+  filtering?: boolean;
+  visibleIds?: string[] | null;
+  selected?: string[];
+  onToggleAccount?: (id: string) => void;
+  onToggleGroup?: (ids: string[], on: boolean) => void;
+  onOpenActivity?: (group: Group) => void;
+  shownGroups?: Group[];
 }) {
-  const { group, groups, t, label, editable } = props;
+  const { group, t, label, editable } = props;
+  const groups = props.shownGroups || props.groups;
   const children = groups.filter((item) => item.parent_id === group.id).sort((a, b) => a.sort_order - b.sort_order);
   const branch = props.descendants(group.id);
   const accountCount = props.accounts.filter((account) => branch.some((item) => item.id === item.id && account.group_id === item.id) || account.group_id === group.id).length;
@@ -529,7 +608,7 @@ function GroupBlock(props: {
 
   const header = (
     <div className={`flex flex-wrap items-center gap-2 ${isRoot ? "" : `border-l-4 pl-3 ${COLOR_BORDER[color] || "border-slate-400"}`}`}>
-      {editable ? (
+      {editable && !props.filtering ? (
         <span title={t("Déplacer")} draggable onDragStart={(event) => event.dataTransfer.setData("text/group", group.id)}>
           <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
         </span>
@@ -552,6 +631,17 @@ function GroupBlock(props: {
         <button type="button" className="text-sm" onClick={props.onToggle}>
           {props.collapsed ? t("Déplier") : t("Replier")}
         </button>
+      ) : null}
+      <ActivityButton t={t} onClick={() => props.onOpenActivity?.(group)} />
+      {props.onToggleGroup ? (
+        <input
+          type="checkbox"
+          checked={props.accounts.filter((account) => account.group_id === group.id || props.descendants(group.id).some((item) => item.id === account.group_id)).every((account) => props.selected?.includes(account.id)) && props.accounts.some((account) => account.group_id === group.id || props.descendants(group.id).some((item) => item.id === account.group_id))}
+          onChange={(event) => {
+            const ids = props.accounts.filter((account) => account.group_id === group.id || props.descendants(group.id).some((item) => item.id === account.group_id)).map((account) => account.id);
+            props.onToggleGroup?.(ids, event.target.checked);
+          }}
+        />
       ) : null}
       <div className="ml-auto flex items-center gap-1">
         {editable ? (
@@ -580,10 +670,10 @@ function GroupBlock(props: {
   return (
     <section
       className="space-y-3"
-      onDragOver={(event) => editable && event.preventDefault()}
+      onDragOver={(event) => editable && !props.filtering && event.preventDefault()}
       onDrop={(event) => {
         const id = event.dataTransfer.getData("text/group");
-        if (!id || !editable) return;
+        if (!id || !editable || props.filtering) return;
         const moving = groups.find((item) => item.id === id);
         if (!moving || moving.parent_id !== group.parent_id || moving.board_id !== group.board_id || moving.id === group.id) return;
         const siblings = groups.filter((item) => item.parent_id === group.parent_id && item.board_id === group.board_id).sort((a, b) => a.sort_order - b.sort_order);
@@ -720,8 +810,12 @@ function AccountTable(props: {
   onEditLink: (payload: Record<string, unknown>) => void;
   onEditNotes: (payload: Record<string, unknown>) => void;
   setAccounts: React.Dispatch<React.SetStateAction<Account[]>>;
+  visibleIds?: string[] | null;
+  selected?: string[];
+  onToggleAccount?: (id: string) => void;
+  accountsAll?: Account[];
 }) {
-  const rows = props.accounts.filter((account) => account.group_id === props.group.id);
+  const rows = props.accounts.filter((account) => account.group_id === props.group.id && (!props.visibleIds || props.visibleIds.includes(account.id)));
   const scroll = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(0);
   const nameColumn = props.group.name_column;
@@ -763,6 +857,7 @@ function AccountTable(props: {
         <table className="min-w-max border-collapse text-sm">
           <thead>
             <tr className="border-b border-border">
+              <th className="w-8" />
               {!nameColumn.hidden ? (
                 <th className="px-2 py-2 text-left font-semibold" style={{ minWidth: 160 }}>
                   <span>{props.t("Accounts")}</span>
@@ -796,6 +891,9 @@ function AccountTable(props: {
             ) : null}
             {rows.map((account) => (
               <tr key={account.id} className="border-t border-border">
+                <td className="px-2">
+                  <input type="checkbox" checked={Boolean(props.selected?.includes(account.id))} onChange={() => props.onToggleAccount?.(account.id)} />
+                </td>
                 {!nameColumn.hidden ? (
                   <td className="px-2 py-1">
                     <NameCell account={account} group={props.group} editable={props.editable} lang={props.lang} t={props.t} label={props.label} statusOptions={props.statusOptions} onSaveAccount={props.onSaveAccount} onEditStatus={props.onEditStatus} onEditLink={props.onEditLink} />
@@ -803,7 +901,7 @@ function AccountTable(props: {
                 ) : null}
                 {columns.map((column) => (
                   <td key={column.id} className="px-2 py-1" style={{ minWidth: column.width }}>
-                    <DataCell account={account} column={column} group={props.group} editable={props.editable} label={props.label} t={props.t} rows={rows} statusOptions={props.statusOptions} statusLabel={props.statusLabel} onSaveAccount={props.onSaveAccount} onEditStatus={props.onEditStatus} onEditLink={props.onEditLink} onEditNotes={props.onEditNotes} />
+                    <DataCell account={account} column={column} group={props.group} editable={props.editable} label={props.label} t={props.t} rows={rows} statusOptions={props.statusOptions} statusLabel={props.statusLabel} onSaveAccount={props.onSaveAccount} onEditStatus={props.onEditStatus} onEditLink={props.onEditLink} onEditNotes={props.onEditNotes} selected={props.selected} setAccounts={props.setAccounts} />
                   </td>
                 ))}
                 <td className="px-2">
@@ -883,7 +981,7 @@ function ColumnHead({
         </select>
       ) : null}
       {editable ? (
-        <button type="button" className="ml-1" onClick={() => onPatchGroup(group, { columns: group.columns.filter((item) => item.id !== column.id) })}>
+        <button type="button" className="ml-1" onClick={() => { if (window.confirm(t("Supprimer cette colonne ?"))) onPatchGroup(group, { columns: group.columns.filter((item) => item.id !== column.id) }); }}>
           <X className="inline h-3 w-3" />
         </button>
       ) : null}
@@ -972,6 +1070,8 @@ function DataCell(props: {
   onEditStatus: (payload: Record<string, unknown>) => void;
   onEditLink: (payload: Record<string, unknown>) => void;
   onEditNotes: (payload: Record<string, unknown>) => void;
+  selected?: string[];
+  setAccounts?: React.Dispatch<React.SetStateAction<Account[]>>;
 }) {
   const raw = props.account.values[props.column.id];
   if (props.column.name === "Notes" && props.column.type === "text") {
@@ -1026,7 +1126,16 @@ function DataCell(props: {
       </datalist>
       <span className="hidden gap-0.5 group-hover:inline-flex">
         {TAG_COLORS.map((color) => (
-          <button key={color} type="button" className={`h-3 w-3 rounded-full ${COLOR_BG[color]}`} onClick={() => props.onSaveAccount(props.account, { values: { [props.column.id]: { text: cell.text, color } } })} />
+          <button key={color} type="button" className={`h-3 w-3 rounded-full ${COLOR_BG[color]}`} onClick={() => {
+            const ids = props.selected?.includes(props.account.id) ? props.selected : [props.account.id];
+            if (ids.length > 1) {
+              api("/api/accounts/bulk", { body: { action: "color", ids, column_id: props.column.id, column_name: props.column.name, color } }).then(() => {
+                props.setAccounts?.((rows) => rows.map((row) => ids.includes(row.id) ? { ...row, values: { ...row.values, [props.column.id]: { text: textCell(row.values[props.column.id]).text, color } } } : row));
+              });
+              return;
+            }
+            props.onSaveAccount(props.account, { values: { [props.column.id]: { text: cell.text, color } } });
+          }} />
         ))}
       </span>
     </span>

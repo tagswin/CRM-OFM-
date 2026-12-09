@@ -140,6 +140,40 @@ model AccountColumnOptions {
   @@index([teamId])
 }
 
+model CategoryActivity {
+  id          String   @id @default(cuid())
+  groupId     String
+  boardId     String
+  ancestorIds Json
+  type        String
+  eventType   String   @default("")
+  message     String   @default("")
+  fileUri     String?
+  fileName    String?
+  actorName   String   @default("")
+  targetName  String   @default("")
+  meta        Json?
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([teamId, createdAt])
+  @@index([boardId])
+}
+
+model PrivateFile {
+  id          String   @id @default(cuid())
+  name        String
+  mime        String
+  size        Int
+  bytes       Bytes
+  createdById String
+  teamId      String
+  createdAt   DateTime @default(now())
+
+  @@index([teamId])
+}
+
 model Feedback {
   id          String    @id @default(cuid())
   type        String
