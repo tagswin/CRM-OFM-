@@ -5,6 +5,7 @@ import { signedFileUrl } from "@/lib/files";
 import { requestOrigin } from "@/lib/http";
 import { userFromRequest } from "@/lib/session";
 import { advanceCampaigns, pollCampaign, reprocessCampaignLinks, scanBioLinks, startCampaign } from "@/lib/campaign-api";
+import { analyzeOutreach } from "@/lib/outreach";
 import { crmLeadAccess } from "@/lib/crm";
 import { acceptTeamInvite, createTeamInvite, listTeamMembers, updateTeamMember } from "@/lib/team";
 
@@ -51,6 +52,10 @@ export async function POST(req: Request, ctx: Ctx) {
     }
     if (name === "reprocessCampaignLinks") {
       const result = await reprocessCampaignLinks(user, body);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "analyzeOutreach") {
+      const result = await analyzeOutreach(user, body);
       return NextResponse.json(result.body, { status: result.status });
     }
     if (name === "crmLeadAccess") {
