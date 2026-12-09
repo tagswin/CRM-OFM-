@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 225 33% 98%;
+  --foreground: 225 30% 10%;
+  --card: 0 0% 100%;
+  --primary: 246 83% 60%;
+  --secondary: 225 25% 94%;
+  --muted: 225 25% 94%;
+  --muted-foreground: 220 12% 44%;
+  --accent: 246 55% 94%;
+  --border: 225 20% 87%;
+  --danger: 0 72% 51%;
+  --sidebar: 225 35% 96%;
+  --sidebar-active: 246 55% 92%;
+  --neon: 196 92% 62%;
+  --radius: 12px;
+  color-scheme: light;
+}
+
+.dark {
+  --background: 225 39% 7%;
+  --foreground: 210 20% 98%;
+  --card: 224 34% 11%;
+  --primary: 246 83% 66%;
+  --secondary: 225 25% 16%;
+  --muted: 225 25% 16%;
+  --muted-foreground: 220 14% 65%;
+  --accent: 225 25% 20%;
+  --border: 225 25% 18%;
+  --danger: 0 72% 51%;
+  --sidebar: 226 43% 9%;
+  --sidebar-active: 246 40% 22%;
+  --neon: 196 92% 62%;
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.neon-button {
+  isolation: isolate;
+  border-radius: calc(var(--radius) - 2px);
+  color: rgb(4, 32, 43);
+  background-color: rgb(71, 201, 247);
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: neon-glow 2s ease-in-out infinite;
+  display: flex;
+  position: relative;
+}
+.neon-button::before {
+  content: "";
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--neon-angle), #47c9f7, #fff9, #47c9f7, #7dd8fa, #47c9f7);
+  filter: blur(4px);
+  opacity: 0.6;
+  animation: neon-spin 4s linear infinite;
+  position: absolute;
+  inset: -2px;
+}
+.neon-button:hover {
+  transform: scale(1.04);
+}
+@property --neon-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes neon-spin {
+  100% {
+    --neon-angle: 360deg;
+  }
+}
+@keyframes neon-glow {
+  0%,
+  100% {
+    box-shadow: rgba(71, 201, 247, 0.35) 0 0 4px, rgba(71, 201, 247, 0.2) 0 0 10px;
+  }
+  50% {
+    box-shadow: rgba(71, 201, 247, 0.5) 0 0 8px, rgba(71, 201, 247, 0.3) 0 0 18px;
+  }
+}
+
+.fd-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+@media (min-width: 1024px) {
+  .fd-frame {
+    width: 133.333%;
+    height: 133.333%;
+    transform: scale(0.75);
+    transform-origin: top left;
+  }
+}
