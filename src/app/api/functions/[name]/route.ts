@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { signedFileUrl } from "@/lib/files";
 import { requestOrigin } from "@/lib/http";
 import { userFromRequest } from "@/lib/session";
+import { advanceCampaigns, pollCampaign, reprocessCampaignLinks, scanBioLinks, startCampaign } from "@/lib/campaign-api";
 import { crmLeadAccess } from "@/lib/crm";
 import { acceptTeamInvite, createTeamInvite, listTeamMembers, updateTeamMember } from "@/lib/team";
 
@@ -29,6 +30,27 @@ export async function POST(req: Request, ctx: Ctx) {
     }
     if (name === "updateTeamMember") {
       const result = await updateTeamMember(user, body);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "startCampaign") {
+      const result = await startCampaign(user, body, req);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "pollCampaign") {
+      const result = await pollCampaign(user, body);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "advanceCampaigns") {
+      if (!user.isAppAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const result = await advanceCampaigns();
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "scanBioLinks") {
+      const result = await scanBioLinks(user, body);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "reprocessCampaignLinks") {
+      const result = await reprocessCampaignLinks(user, body);
       return NextResponse.json(result.body, { status: result.status });
     }
     if (name === "crmLeadAccess") {

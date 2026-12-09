@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/moteur-campagnes",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
