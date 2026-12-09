@@ -182,6 +182,45 @@ export async function listPipeline(user: User, accountId: string, query: string,
   return { items: items.map(serializeLead), counts, orders, total: all.length };
 }
 
+export async function recruitmentStats(user: User, accountId: string, today: string) {
+  const teamId = teamIdOf(user);
+  if (accountId !== "default") {
+    const account = await prisma.recruitmentAccount.findFirst({ where: { id: accountId, teamId } });
+    if (!account) return null;
+  }
+  const rows = await prisma.crmLead.findMany({ where: { teamId, recruitmentAccountId: accountFilter(accountId) } });
+  const contacted = rows.filter((row) => row.stage !== "Nouveau");
+  const signed = rows.filter((row) => row.stage === "Signé");
+  const replied = rows.filter((row) => ["Répondu", "Appel réservé", "En négociation", "Signé"].includes(row.stage));
+  const due = rows
+    .filter((row) => row.dateProchainSuivi && row.dateProchainSuivi <= today && !["Nouveau", "Signé", "Perdu"].includes(row.stage))
+    .sort((a, b) => (a.dateProchainSuivi || "").localeCompare(b.dateProchainSuivi || ""));
+  const overdue = due.filter((row) => row.dateProchainSuivi && row.dateProchainSuivi < today);
+  const oldest = overdue[0]?.dateProchainSuivi;
+  const oldestDays = oldest ? Math.round((Date.parse(today) - Date.parse(oldest)) / 86400000) : 0;
+  const fresh = rows.filter((row) => row.stage === "Nouveau").sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const stageCount = (stage: string) => rows.filter((row) => row.stage === stage).length;
+  return {
+    total: rows.length,
+    contacted: contacted.length,
+    signed: signed.length,
+    response_rate: contacted.length ? Math.round((replied.length / contacted.length) * 100) : 0,
+    due_count: due.length,
+    overdue_count: overdue.length,
+    oldest_overdue_days: oldestDays,
+    contacted_today: rows.filter((row) => row.dateDernierContact === today).length,
+    due: due.slice(0, 8).map(serializeLead),
+    fresh: fresh.slice(0, 8).map(serializeLead),
+    fresh_count: fresh.length,
+    funnel: {
+      Contacté: stageCount("Contacté"),
+      Répondu: stageCount("Répondu"),
+      "Appel réservé": stageCount("Appel réservé"),
+      Signé: stageCount("Signé"),
+    },
+  };
+}
+
 export async function listNotes(user: User, leadId: string) {
   const lead = await prisma.crmLead.findFirst({ where: { id: leadId, teamId: teamIdOf(user) } });
   if (!lead) return null;
