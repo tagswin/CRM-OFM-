@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { PublicUser } from "@/lib/user";
+import type { PublicUser } from "@/lib/user-public";
 import { useI18n } from "@/components/providers";
 
 export default function AccountPage() {

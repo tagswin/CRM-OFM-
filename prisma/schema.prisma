@@ -16,12 +16,17 @@ model User {
   image         String?
   language      String    @default("fr")
   plan          String    @default("free")
+  teamId        String?
+  teamRole      String    @default("membre")
+  perms         Json      @default("[]")
   isAppAdmin    Boolean   @default(false)
   emailVerified DateTime?
   googleId      String?   @unique
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
+
+  @@index([teamId])
 }
 
 model Session {
@@ -45,6 +50,20 @@ model VerificationCode {
   createdAt DateTime @default(now())
 
   @@index([email, type])
+}
+
+model TeamInvite {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  teamId      String
+  expiresAt   DateTime
+  used        Boolean   @default(false)
+  usedByEmail String?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([teamId])
+  @@index([createdById])
 }
 
 model Feedback {

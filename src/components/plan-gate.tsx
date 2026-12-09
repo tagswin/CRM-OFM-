@@ -2,7 +2,7 @@
 
 import { Lock } from "lucide-react";
 import { hasFeature } from "@/lib/features";
-import type { PublicUser } from "@/lib/user";
+import type { PublicUser } from "@/lib/user-public";
 import { useI18n } from "./providers";
 
 export function PlanGate({ user, feature, children }: { user: PublicUser | null; feature: string; children: React.ReactNode }) {

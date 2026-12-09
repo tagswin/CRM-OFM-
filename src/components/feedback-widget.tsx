@@ -4,7 +4,7 @@ import { useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
-import type { PublicUser } from "@/lib/user";
+import type { PublicUser } from "@/lib/user-public";
 import { useI18n, useToast } from "./providers";
 
 export function FeedbackWidget({ user }: { user: PublicUser }) {

@@ -18,12 +18,12 @@ import {
   UsersRound,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { PublicUser } from "@/lib/user";
-import { displayName } from "@/lib/user";
+import { displayName, type PublicUser } from "@/lib/user-public";
 import { planLabel } from "@/lib/i18n";
 import { Logo } from "./ui";
 import { toggleTheme, useI18n, useTheme } from "./providers";
 import { FeedbackWidget } from "./feedback-widget";
+import { TeamProvider } from "./team-context";
 
 const LINKS = [
   { href: "/app/recrutement", label: "Recrutement", icon: Users },
@@ -200,7 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <span className="ml-3 font-semibold">Roster</span>
           </div>
-          {isFd ? <div className="md:h-screen md:overflow-hidden">{children}</div> : <div className="p-6">{children}</div>}
+          <TeamProvider>{isFd ? <div className="md:h-screen md:overflow-hidden">{children}</div> : <div className="p-6">{children}</div>}</TeamProvider>
         </div>
       </div>
       <FeedbackWidget user={user} />

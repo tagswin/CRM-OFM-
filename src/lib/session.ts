@@ -26,5 +26,13 @@ export async function userFromRequest(req: Request): Promise<User | null> {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return null;
   }
-  return syncAppAdmin(session.user);
+  return ensureTeam(await syncAppAdmin(session.user));
+}
+
+async function ensureTeam(user: User): Promise<User> {
+  if (user.teamId) return user;
+  return prisma.user.update({
+    where: { id: user.id },
+    data: { teamId: user.id, teamRole: "admin", perms: [] },
+  });
 }
