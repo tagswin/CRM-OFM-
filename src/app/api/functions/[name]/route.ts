@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { signedFileUrl } from "@/lib/files";
 import { requestOrigin } from "@/lib/http";
 import { userFromRequest } from "@/lib/session";
+import { crmLeadAccess } from "@/lib/crm";
 import { acceptTeamInvite, createTeamInvite, listTeamMembers, updateTeamMember } from "@/lib/team";
 
 type Ctx = { params: Promise<{ name: string }> };
@@ -28,6 +29,10 @@ export async function POST(req: Request, ctx: Ctx) {
     }
     if (name === "updateTeamMember") {
       const result = await updateTeamMember(user, body);
+      return NextResponse.json(result.body, { status: result.status });
+    }
+    if (name === "crmLeadAccess") {
+      const result = await crmLeadAccess(user, body);
       return NextResponse.json(result.body, { status: result.status });
     }
     if (name === "categoryAttachmentUrl") {
