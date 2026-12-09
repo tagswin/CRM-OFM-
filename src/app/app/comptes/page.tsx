@@ -1,7 +1,7 @@
 "use client";
 
-import { PageTitle } from "@/components/app-shell";
+import { AccountsPage } from "@/components/accounts/accounts-page";
 
 export default function Page() {
-  return <PageTitle title="Comptes" />;
+  return <AccountsPage />;
 }

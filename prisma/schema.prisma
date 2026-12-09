@@ -66,6 +66,80 @@ model TeamInvite {
   @@index([createdById])
 }
 
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId])
+}
+
+model AccountBoard {
+  id          String   @id @default(cuid())
+  name        String
+  workspaceId String
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId])
+  @@index([workspaceId])
+}
+
+model AccountGroup {
+  id              String   @id @default(cuid())
+  name            String
+  workspaceId     String
+  boardId         String
+  parentId        String?
+  color           String   @default("none")
+  sortOrder       Int      @default(0)
+  columns         Json     @default("[]")
+  categoryColumns Json     @default("[]")
+  categoryFields  Json     @default("{}")
+  nameColumn      Json     @default("{\"hidden\":false,\"type\":\"text\"}")
+  teamId          String
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([teamId])
+  @@index([boardId])
+  @@index([parentId])
+}
+
+model SocialAccount {
+  id          String   @id @default(cuid())
+  groupId     String
+  handle      String
+  managerId   String?
+  values      Json     @default("{}")
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId])
+  @@index([groupId])
+}
+
+model AccountColumnOptions {
+  id          String   @id @default(cuid())
+  columnName  String
+  options     Json
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([teamId, columnName])
+  @@index([teamId])
+}
+
 model Feedback {
   id          String    @id @default(cuid())
   type        String
