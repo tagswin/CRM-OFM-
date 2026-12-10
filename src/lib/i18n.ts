@@ -295,6 +295,8 @@ const en: Record<string, string> = {
   Signé: "Signed",
   Perdu: "Lost",
   "En retard": "Overdue",
+  "Maintenir pour déplacer": "Hold to move",
+  "Glissez une carte vers une colonne. Sur téléphone, maintenez-la un instant avant de la déplacer : un geste rapide fait défiler le tableau.": "Drag a card into a column. On a phone, hold it briefly before moving it: a quick swipe scrolls the board.",
   Informations: "Information",
   Identifiant: "Handle",
   Étape: "Stage",
