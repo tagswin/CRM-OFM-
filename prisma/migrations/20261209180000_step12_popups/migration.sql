@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "popupState" JSONB NOT NULL DEFAULT '{}';

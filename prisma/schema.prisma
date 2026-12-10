@@ -1,0 +1,344 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  fullName      String    @default("")
+  nickname      String    @default("")
+  image         String?
+  language      String    @default("fr")
+  plan          String    @default("free")
+  teamId        String?
+  teamRole      String    @default("membre")
+  perms         Json      @default("[]")
+  isAppAdmin    Boolean   @default(false)
+  popupState    Json      @default("{}")
+  emailVerified DateTime?
+  googleId      String?   @unique
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  apiKeys       ApiKey[]
+
+  @@index([teamId])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  prefix     String
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  type      String
+  payload   Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email, type])
+}
+
+model TeamInvite {
+  id          String    @id @default(cuid())
+  token       String    @unique
+  teamId      String
+  expiresAt   DateTime
+  used        Boolean   @default(false)
+  usedByEmail String?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  @@index([teamId])
+  @@index([createdById])
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId])
+}
+
+model AccountBoard {
+  id          String   @id @default(cuid())
+  name        String
+  workspaceId String
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId])
+  @@index([workspaceId])
+}
+
+model AccountGroup {
+  id              String   @id @default(cuid())
+  name            String
+  workspaceId     String
+  boardId         String
+  parentId        String?
+  color           String   @default("none")
+  sortOrder       Int      @default(0)
+  columns         Json     @default("[]")
+  categoryColumns Json     @default("[]")
+  categoryFields  Json     @default("{}")
+  nameColumn      Json     @default("{\"hidden\":false,\"type\":\"text\"}")
+  teamId          String
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([teamId])
+  @@index([boardId])
+  @@index([parentId])
+}
+
+model SocialAccount {
+  id          String   @id @default(cuid())
+  groupId     String
+  handle      String
+  managerId   String?
+  values      Json     @default("{}")
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId])
+  @@index([groupId])
+}
+
+model AccountColumnOptions {
+  id          String   @id @default(cuid())
+  columnName  String
+  options     Json
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([teamId, columnName])
+  @@index([teamId])
+}
+
+model CategoryActivity {
+  id          String   @id @default(cuid())
+  groupId     String
+  boardId     String
+  ancestorIds Json
+  type        String
+  eventType   String   @default("")
+  message     String   @default("")
+  fileUri     String?
+  fileName    String?
+  actorName   String   @default("")
+  targetName  String   @default("")
+  meta        Json?
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([teamId, createdAt])
+  @@index([boardId])
+}
+
+model PrivateFile {
+  id          String   @id @default(cuid())
+  name        String
+  mime        String
+  size        Int
+  bytes       Bytes
+  createdById String
+  teamId      String
+  createdAt   DateTime @default(now())
+
+  @@index([teamId])
+}
+
+model RecruitmentAccount {
+  id          String   @id @default(cuid())
+  name        String
+  teamId      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([teamId])
+}
+
+model CrmLead {
+  id                    String   @id @default(cuid())
+  teamId                String
+  recruitmentAccountId  String?
+  handle                String
+  plateforme            String   @default("Instagram")
+  nombreAbonnes         String   @default("")
+  niche                 String   @default("")
+  stage                 String   @default("Nouveau")
+  sortOrder             Int      @default(0)
+  dateAjout             String
+  dateProchainSuivi     String?
+  dateDernierContact    String?
+  createdById           String
+  createdAt             DateTime @default(now())
+
+  @@index([teamId, recruitmentAccountId, stage, sortOrder])
+}
+
+model CrmNote {
+  id          String   @id @default(cuid())
+  teamId      String
+  leadId      String
+  texte       String
+  type        String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([leadId, createdAt])
+}
+
+model Campaign {
+  id                   String    @id @default(cuid())
+  name                 String
+  recruitmentAccountId String    @default("default")
+  sourceHandles        Json
+  scrapedHandles       Json
+  followingQueue       Json
+  enrichBatch          Json
+  targetLeads          Int       @default(50)
+  expansionRound       Int       @default(0)
+  maxFollowingPerHandle Int      @default(300)
+  minFollowers         Int       @default(1000)
+  maxFollowers         Int       @default(50000)
+  leadsFound           Int       @default(0)
+  leadsKept            Int       @default(0)
+  leadsRejected        Int       @default(0)
+  autoExpand           Boolean   @default(false)
+  activeOnly           Boolean   @default(false)
+  adultOnly            Boolean   @default(false)
+  stage                String    @default("draft")
+  stageStartedAt       DateTime?
+  lastChecked          DateTime?
+  apifyRunId           String?
+  apifyDatasetId       String?
+  errorMessage         String?
+  appUrl               String    @default("")
+  processingStartedAt  DateTime?
+  processingToken      String?
+  teamId               String
+  createdById          String
+  createdAt            DateTime  @default(now())
+
+  @@index([createdById, createdAt])
+  @@index([stage])
+}
+
+model Lead {
+  id               String   @id @default(cuid())
+  campaignId       String
+  sourceHandle     String   @default("")
+  username         String
+  fullName         String   @default("")
+  biography        String   @default("")
+  profilePicUrl    String   @default("")
+  externalUrl      String   @default("")
+  lastPostAt       DateTime?
+  businessCategory String   @default("")
+  adultPlatform    String   @default("")
+  adultUrl         String   @default("")
+  adultVia         String   @default("")
+  managerId        String?
+  teamId           String
+  rejectReason     String   @default("")
+  highlightTitles  Json
+  followersCount   Int      @default(0)
+  followsCount     Int      @default(0)
+  postsCount       Int      @default(0)
+  score            Int      @default(0)
+  isPrivate        Boolean  @default(false)
+  isVerified       Boolean  @default(false)
+  isBusiness       Boolean  @default(false)
+  enriched         Boolean  @default(false)
+  postsFetched     Boolean  @default(false)
+  adultChecked     Boolean  @default(false)
+  adultBlocked     Boolean  @default(false)
+  managed          Boolean  @default(false)
+  status           String   @default("pending")
+  crmLeadId        String?
+  createdById      String
+  createdAt        DateTime @default(now())
+
+  @@index([campaignId, status])
+  @@index([teamId])
+}
+
+model LeadPost {
+  id            String    @id @default(cuid())
+  campaignId    String
+  leadId        String
+  username      String
+  postType      String    @default("")
+  url           String    @default("")
+  caption       String    @default("")
+  thumbnailUrl  String    @default("")
+  postedAt      DateTime?
+  teamId        String
+  isCarousel    Boolean   @default(false)
+  likesCount    Int       @default(0)
+  commentsCount Int       @default(0)
+  createdById   String
+  createdAt     DateTime  @default(now())
+
+  @@index([leadId])
+  @@index([teamId])
+}
+
+model Feedback {
+  id          String    @id @default(cuid())
+  type        String
+  message     String
+  pagePath    String    @default("")
+  teamId      String
+  syncedAt    DateTime?
+  createdById String
+  createdBy   String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([syncedAt, createdAt])
+  @@index([teamId])
+  @@index([createdById])
+}
