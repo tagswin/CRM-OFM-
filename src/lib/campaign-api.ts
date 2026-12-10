@@ -55,37 +55,53 @@ export async function pollCampaign(user: User, body: Record<string, unknown>) {
 }
 
 export async function advanceCampaigns() {
+  // Hobby cron runs once a day, so this pass keeps every in-progress campaign
+  // moving until it is finished, in error, or blocked on an Apify run that has
+  // not completed yet. Ready work is not limited to a 5-minute slice.
   const stages = ["following", "enrich", "posts", "adult"];
-  const report: { steps: number; stage: string; error?: string }[] = [];
+  const rows = await prisma.campaign.findMany({ where: { stage: { in: stages } } });
+  const pending = new Set(rows.map((row) => row.id));
+  const stageById = new Map(rows.map((row) => [row.id, row.stage]));
+  const stepsById = new Map<string, number>();
+  const errors = new Map<string, string>();
   let failed = false;
-  const started = Date.now();
-  for (const stage of stages) {
-    const rows = await prisma.campaign.findMany({ where: { stage }, take: 50 });
-    for (const row of rows) {
-      if (Date.now() - started > 45000) break;
-      let steps = 0;
-      let error = "";
-      const token = await claimCampaign(row.id);
-      if (!token) continue;
+  const deadline = Date.now() + 50_000;
+  while (pending.size > 0 && Date.now() < deadline) {
+    let moved = false;
+    for (const id of [...pending]) {
+      if (Date.now() >= deadline) break;
+      const token = await claimCampaign(id);
+      if (!token) {
+        pending.delete(id);
+        continue;
+      }
       try {
-        let current = stage;
-        while (steps < 12 && Date.now() - started < 45000 && !["done", "error", "draft"].includes(current)) {
-          const result = await advanceCampaign(row.id);
-          steps += 1;
-          current = result.stage;
-          if (result.waiting) break;
+        const result = await advanceCampaign(id);
+        stepsById.set(id, (stepsById.get(id) || 0) + 1);
+        stageById.set(id, result.stage);
+        moved = true;
+        if (result.waiting || ["done", "error", "draft"].includes(result.stage)) {
+          pending.delete(id);
+          if (result.stage !== "error") {
+            await prisma.campaign.update({ where: { id }, data: { errorMessage: null } });
+          }
         }
-        if (current !== "error") await prisma.campaign.update({ where: { id: row.id }, data: { errorMessage: null } });
       } catch (err) {
-        error = err instanceof Error ? err.message : "Une erreur est survenue, réessayez";
-        await prisma.campaign.update({ where: { id: row.id }, data: { errorMessage: error } });
+        const error = err instanceof Error ? err.message : "Une erreur est survenue, réessayez";
+        errors.set(id, error);
+        await prisma.campaign.update({ where: { id }, data: { errorMessage: error } });
+        pending.delete(id);
         failed = true;
       } finally {
-        await releaseCampaign(row.id, token);
+        await releaseCampaign(id, token);
       }
-      report.push({ steps, stage, ...(error ? { error } : {}) });
     }
+    if (!moved) break;
   }
+  const report = rows.map((row) => {
+    const error = errors.get(row.id);
+    return { steps: stepsById.get(row.id) || 0, stage: stageById.get(row.id) || row.stage, ...(error ? { error } : {}) };
+  });
   return { status: failed ? 500 : 200, body: report };
 }
 

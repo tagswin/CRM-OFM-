@@ -39,7 +39,7 @@ Le retour après connexion ne suit que un chemin interne de l'application (`/app
 
 1. Créer un projet Vercel pointé sur ce dépôt.
 2. Renseigner les variables de `.env.example`. `APP_URL` doit être l'origine https publique, sans slash final.
-3. `CRON_SECRET` : Vercel Cron appelle `GET /api/cron/moteur-campagnes` toutes les 5 minutes (`vercel.json`) avec `Authorization: Bearer <CRON_SECRET>`. C'est le moteur « MoteurCampagnes » (fuseau sans effet sur un intervalle de 5 minutes).
+3. `CRON_SECRET` : Vercel Cron appelle `GET /api/cron/moteur-campagnes` une fois par jour à 08:00 UTC (`0 8 * * *` dans `vercel.json`, limite du plan Hobby) avec `Authorization: Bearer <CRON_SECRET>`. Ce passage reprend chaque campagne en cours et la fait avancer tant qu'il reste du travail prêt depuis la veille. Une campagne encore bloquée sur un run Apify non terminé attend le webhook Apify ou le passage du lendemain.
 4. Lancer `prisma migrate deploy` avec la chaîne directe avant le premier trafic (ou dans la commande de build si la chaîne directe est disponible à ce moment-là).
 
 ## Logo
