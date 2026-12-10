@@ -221,6 +221,12 @@ export async function recruitmentStats(user: User, accountId: string, today: str
   };
 }
 
+export async function getCrmLead(user: User, id: string) {
+  const row = await prisma.crmLead.findFirst({ where: { id, teamId: teamIdOf(user) } });
+  if (!row) return null;
+  return serializeLead(row);
+}
+
 export async function listNotes(user: User, leadId: string) {
   const lead = await prisma.crmLead.findFirst({ where: { id: leadId, teamId: teamIdOf(user) } });
   if (!lead) return null;

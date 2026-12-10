@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { prisma } from "./db";
+import { teamIdOf } from "./user-public";
+import type { User } from "@prisma/client";
 
 function secret() {
   return process.env.AUTH_SECRET || "dev-only-change-me";
@@ -26,4 +28,21 @@ export async function signedFileUrl(origin: string, id: string, expiresIn: numbe
 
 export async function readPrivateFile(id: string) {
   return prisma.privateFile.findUnique({ where: { id } });
+}
+
+export async function listPrivateFiles(user: User) {
+  const rows = await prisma.privateFile.findMany({
+    where: { teamId: teamIdOf(user) },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { id: true, name: true, mime: true, size: true, createdById: true, createdAt: true },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    mime: row.mime,
+    size: row.size,
+    created_by_id: row.createdById,
+    created_at: row.createdAt.toISOString(),
+  }));
 }

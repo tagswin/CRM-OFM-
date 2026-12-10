@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ApiKeys } from "@/components/account/api-keys";
 import { api } from "@/lib/api";
 import type { PublicUser } from "@/lib/user-public";
 import { useI18n } from "@/components/providers";
@@ -73,6 +74,7 @@ export default function AccountPage() {
         </button>
         {sent ? <p className="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">{t("Email envoyé")}</p> : null}
       </div>
+      <ApiKeys />
       {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
     </div>
   );

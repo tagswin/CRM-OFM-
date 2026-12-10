@@ -7,6 +7,9 @@ import { prisma } from "./db";
 import { teamIdOf } from "./user-public";
 import { advanceCampaign } from "./campaign-engine";
 import { claimCampaign, releaseCampaign } from "./campaign-lock";
+import { serializeCampaign, serializeLead, serializePost } from "./campaign-serialize";
+import { crmLeadAccess } from "./crm";
+import { todayPlus } from "@/components/recruitment/shared";
 
 function cleanSources(value: unknown) {
   const list = Array.isArray(value) ? value : String(value || "").split(/[\s,]+/);
@@ -38,6 +41,103 @@ export async function startCampaign(user: User, body: Record<string, unknown>, r
     },
   });
   return { status: 200, body: { ok: true, stage: "following" } };
+}
+
+export async function listOwnCampaigns(user: User) {
+  const rows = await prisma.campaign.findMany({ where: { createdById: user.id }, orderBy: { createdAt: "desc" }, take: 50 });
+  return rows.map(serializeCampaign);
+}
+
+export async function getOwnCampaign(user: User, id: string) {
+  const row = await prisma.campaign.findFirst({ where: { id, createdById: user.id } });
+  if (!row) return null;
+  return serializeCampaign(row);
+}
+
+export async function createOwnCampaign(user: User, body: Record<string, unknown>) {
+  const name = String(body.name || "").trim();
+  const raw = body.sources;
+  const sources = Array.from(new Set((Array.isArray(raw) ? raw.map(String) : String(raw || "").split(/[\s,]+/)).map(cleanHandle).filter(Boolean)));
+  if (!name || sources.length === 0) return { status: 400, body: { error: "Nom et au moins un compte source requis." } };
+  const row = await prisma.campaign.create({
+    data: {
+      name,
+      recruitmentAccountId: String(body.recruitment_account_id || "default"),
+      sourceHandles: sources as string[],
+      scrapedHandles: [],
+      followingQueue: [],
+      enrichBatch: [],
+      targetLeads: Math.min(100, Math.max(1, Number(body.target_leads) || 50)),
+      minFollowers: Number(body.min_followers) || 1000,
+      maxFollowers: Number(body.max_followers) || 50000,
+      activeOnly: Boolean(body.active_only),
+      adultOnly: Boolean(body.adult_only),
+      autoExpand: Boolean(body.auto_expand),
+      teamId: teamIdOf(user),
+      createdById: user.id,
+    },
+  });
+  return { status: 200, body: serializeCampaign(row) };
+}
+
+export async function pauseCampaign(user: User, body: Record<string, unknown>) {
+  const id = String(body.campaign_id || "");
+  if (!id) return { status: 400, body: { error: "campaign_id requis" } };
+  const campaign = await prisma.campaign.findFirst({ where: { id, createdById: user.id } });
+  if (!campaign) return { status: 404, body: { error: "Campagne introuvable" } };
+  if (["draft", "done", "error"].includes(campaign.stage)) {
+    return { status: 200, body: { ok: true, stage: campaign.stage } };
+  }
+  await prisma.campaign.update({
+    where: { id },
+    data: {
+      stage: "draft",
+      apifyRunId: null,
+      apifyDatasetId: null,
+      processingStartedAt: null,
+      processingToken: null,
+      errorMessage: null,
+    },
+  });
+  return { status: 200, body: { ok: true, stage: "draft" } };
+}
+
+export async function listCampaignLeads(user: User, id: string) {
+  const row = await prisma.campaign.findFirst({ where: { id, createdById: user.id } });
+  if (!row) return { status: 404, body: { error: "Campagne introuvable" } };
+  const leads = await prisma.lead.findMany({ where: { campaignId: id, managed: false, status: "kept" }, orderBy: { score: "desc" } });
+  const managed = await prisma.lead.count({ where: { campaignId: id, managed: true } });
+  return { status: 200, body: { campaign: serializeCampaign(row), leads: leads.map(serializeLead), managed } };
+}
+
+export async function listCampaignPosts(user: User, campaignId: string, leadId: string) {
+  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, createdById: user.id } });
+  if (!campaign) return { status: 404, body: { error: "Campagne introuvable" } };
+  const posts = await prisma.leadPost.findMany({ where: { leadId, campaignId }, orderBy: { postedAt: "desc" }, take: 20 });
+  return { status: 200, body: { items: posts.map(serializePost) } };
+}
+
+export async function sendCampaignLead(user: User, campaignId: string, leadId: string) {
+  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, createdById: user.id } });
+  if (!campaign) return { status: 404, body: { error: "Campagne introuvable" } };
+  const lead = await prisma.lead.findFirst({ where: { id: leadId, campaignId } });
+  if (!lead) return { status: 404, body: { error: "Lead introuvable dans ce compte." } };
+  const created = await crmLeadAccess(user, {
+    action: "create",
+    account_id: campaign.recruitmentAccountId || "default",
+    data: {
+      handle: `@${lead.username.replace(/^@/, "")}`,
+      plateforme: "Instagram",
+      nombre_abonnes: String(lead.followersCount),
+      stage: "Nouveau",
+      date_ajout: todayPlus(0),
+      date_prochain_suivi: todayPlus(3),
+    },
+  });
+  if (created.status !== 200) return created;
+  const crmId = String((created.body as { id?: string }).id || "");
+  await prisma.lead.update({ where: { id: lead.id }, data: { managed: true, crmLeadId: crmId, status: "contacted" } });
+  return { status: 200, body: { ok: true, crm_lead_id: crmId } };
 }
 
 export async function pollCampaign(user: User, body: Record<string, unknown>) {

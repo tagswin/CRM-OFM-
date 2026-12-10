@@ -436,6 +436,23 @@ const en: Record<string, string> = {
   "L'analyse a échoué. Veuillez réessayer.": "The analysis failed. Please try again.",
   "Ajoutez une image valide ou une question de 4 000 caractères maximum.": "Add a valid image or a question of 4,000 characters maximum.",
   "Plus tard": "Later",
+  "Clés API": "API keys",
+  "Une clé permet à un assistant de se connecter à votre compte Roster. Elle n'est affichée qu'une seule fois.": "A key lets an assistant connect to your Roster account. It is shown only once.",
+  "Nom de la clé": "Key name",
+  "Ex : Assistant": "e.g. Assistant",
+  "Créer une clé": "Create a key",
+  "Copiez cette clé maintenant. Elle ne sera plus affichée.": "Copy this key now. It will not be shown again.",
+  "Clé copiée": "Key copied",
+  "Révoquer": "Revoke",
+  "Révoquer cette clé ?": "Revoke this key?",
+  "Dernière utilisation": "Last used",
+  "Jamais utilisée": "Never used",
+  "Créée le": "Created",
+  "Aucune clé API": "No API keys",
+  "Préfixe": "Prefix",
+  "Nom de clé requis.": "A key name is required.",
+  "Cette clé est introuvable.": "This key was not found.",
+  "Connectez le client à {url} avec l'en-tête Authorization: Bearer, ou X-API-Key.": "Connect the client to {url} with the Authorization: Bearer header, or X-API-Key.",
 };
 
 const ERROR_ALIAS: Record<string, string> = {

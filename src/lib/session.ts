@@ -29,6 +29,12 @@ export async function userFromRequest(req: Request): Promise<User | null> {
   return ensureTeam(await syncAppAdmin(session.user));
 }
 
+export async function userFromId(id: string): Promise<User | null> {
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) return null;
+  return ensureTeam(await syncAppAdmin(user));
+}
+
 async function ensureTeam(user: User): Promise<User> {
   if (user.teamId) return user;
   return prisma.user.update({

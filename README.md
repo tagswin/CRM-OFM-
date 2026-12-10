@@ -14,7 +14,7 @@ npx prisma migrate deploy
 npm run dev
 ```
 
-`npm run build` régénère le client Prisma puis construit l'application. `npm run lint` et `npm run typecheck` vérifient le code.
+`npm run build` régénère le client Prisma, applique les migrations (`prisma migrate deploy`), puis construit l'application. Sur Vercel, `DATABASE_URL` au moment du build doit être la chaîne directe (sans pooler). `npm run lint` et `npm run typecheck` vérifient le code.
 
 ## Base de données
 
@@ -40,7 +40,33 @@ Le retour après connexion ne suit que un chemin interne de l'application (`/app
 1. Créer un projet Vercel pointé sur ce dépôt.
 2. Renseigner les variables de `.env.example`. `APP_URL` doit être l'origine https publique, sans slash final.
 3. `CRON_SECRET` : Vercel Cron appelle `GET /api/cron/moteur-campagnes` une fois par jour à 08:00 UTC (`0 8 * * *` dans `vercel.json`, limite du plan Hobby) avec `Authorization: Bearer <CRON_SECRET>`. Ce passage reprend chaque campagne en cours et la fait avancer tant qu'il reste du travail prêt depuis la veille. Une campagne encore bloquée sur un run Apify non terminé attend le webhook Apify ou le passage du lendemain.
-4. Lancer `prisma migrate deploy` avec la chaîne directe avant le premier trafic (ou dans la commande de build si la chaîne directe est disponible à ce moment-là).
+4. La commande de build exécute `prisma migrate deploy`. La variable `DATABASE_URL` du build doit être la chaîne directe.
+
+## Assistant MCP
+
+Une clé API relie un assistant au compte de l'utilisateur qui l'a créée. Les outils appliquent les mêmes droits d'équipe que l'interface.
+
+1. Ouvrir **Mon compte**, section **Clés API**.
+2. Donner un nom et créer la clé. Le secret complet (`rst_` suivi d'au moins 32 caractères) s'affiche une seule fois. La base ne garde que son empreinte SHA-256, un préfixe, et la date de dernière utilisation.
+3. Connecter le client à `https://roster-lilac.vercel.app/api/mcp` (transport HTTP streamable). En-tête `Authorization: Bearer rst_...`. L'en-tête `X-API-Key` est aussi accepté.
+4. Révoquer une clé dans la même section. Une clé révoquée ou inconnue reçoit HTTP 401.
+
+Exemple pour un client qui prend une URL et des en-têtes :
+
+```json
+{
+  "mcpServers": {
+    "roster": {
+      "url": "https://roster-lilac.vercel.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer rst_..."
+      }
+    }
+  }
+}
+```
+
+Aucune variable d'environnement supplémentaire. Le point d'entrée est sans session MCP (une requête, une réponse) et sa durée maximale est de 60 secondes.
 
 ## Logo
 

@@ -18,6 +18,19 @@ export async function syncAppAdmin(user: User): Promise<User> {
   return prisma.user.update({ where: { id: user.id }, data: { isAppAdmin: should } });
 }
 
+export async function updateProfile(user: User, body: Record<string, unknown>) {
+  const data: { nickname?: string; language?: string; popupState?: object } = {};
+  if (typeof body.nickname === "string") data.nickname = body.nickname.trim().slice(0, 80);
+  if (body.language === "fr" || body.language === "en") data.language = body.language;
+  if (body.popup_state && typeof body.popup_state === "object" && !Array.isArray(body.popup_state)) {
+    const current = user.popupState && typeof user.popupState === "object" && !Array.isArray(user.popupState) ? user.popupState : {};
+    data.popupState = { ...current, ...(body.popup_state as object) };
+  }
+  if (!Object.keys(data).length) return toPublicUser(user);
+  const updated = await prisma.user.update({ where: { id: user.id }, data });
+  return toPublicUser(updated);
+}
+
 export function toPublicUser(user: User): PublicUser {
   const extra = user as User & {
     teamId?: string | null;
